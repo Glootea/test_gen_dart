@@ -5,6 +5,8 @@ import 'package:test/test.dart';
 import 'package:test_gen/src/cli.dart';
 import 'package:test_gen/test_gen.dart';
 
+import 'cli_script.dart';
+
 void main() {
   test('Число колонок должно быть положительным целым', () {
     for (final n in ['0', '-1', '1.2']) {
@@ -40,7 +42,7 @@ void main() {
           }),
         );
         final result = await Process.run(Platform.resolvedExecutable, [
-          File('bin/test_gen.dart').absolute.path,
+          cliScript,
           'config.json',
           'out/Варианты.pdf',
           '--renderer=$engine',

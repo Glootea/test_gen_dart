@@ -3,8 +3,9 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
+import 'cli_script.dart';
+
 void main() {
-  final script = File('bin/test_gen.dart').absolute.path;
   late Directory dir;
   late Directory input;
   late File config;
@@ -16,7 +17,7 @@ void main() {
   tearDown(() => dir.deleteSync(recursive: true));
   Future<ProcessResult> run([String? name]) => Process.run(
     Platform.resolvedExecutable,
-    [script, config.path, ?name],
+    [cliScript, config.path, ?name],
     workingDirectory: dir.path,
   );
 
@@ -93,7 +94,7 @@ void main() {
       }
       final result = await Process.run(
         Platform.resolvedExecutable,
-        [script, '--renderer=dart', config.path, 'Год/Класс/Кириллица.pdf'],
+        [cliScript, '--renderer=dart', config.path, 'Год/Класс/Кириллица.pdf'],
         workingDirectory: dir.path,
         environment: {'PATH': dir.path},
       );
@@ -122,7 +123,7 @@ void main() {
         '{"noConsecutiveRepeats":true,"maxPagesPerVariant":0.001,"blocks":[{"count":1,"questions":["A"]}]}';
     config.writeAsStringSync(source);
     final result = await Process.run(Platform.resolvedExecutable, [
-      script,
+      cliScript,
       '--variants=2',
       config.path,
       'Итог',

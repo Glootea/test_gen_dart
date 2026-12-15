@@ -6,7 +6,9 @@
 
 Настройки берутся из JSON. Изменения действуют только для текущей генерации. Режим «Две версии» создаёт PDF с заданиями и копию с ответами `-ans.pdf`. Если браузер заблокировал второе скачивание, нажмите на имя файла под кнопкой.
 
-Для локального запуска выполните `cd site && flutter run -d chrome`. В PDF используется [Tinos](site/assets/OFL.txt), поэтому разбиение по страницам может отличаться от CLI.
+Для локального запуска выполните `cd site && flutter run -d chrome --wasm`. Для сборки из каталога `site` выполните `flutter build web --wasm --no-web-resources-cdn`. Загрузчик Flutter автоматически выбирает [WebAssembly](https://docs.flutter.dev/platform-integration/web/wasm) или резервную версию на JavaScript в зависимости от браузера.
+
+В PDF используется [Tinos](site/assets/OFL.txt), поэтому разбиение по страницам может отличаться от CLI.
 
 Для публикации выберите **Settings → Pages → Source → GitHub Actions**. Задание `pages` собирает и публикует сайт при обновлении основной ветки или ручном запуске workflow из неё.
 
