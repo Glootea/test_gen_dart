@@ -29,7 +29,10 @@ extension on _Map {
       (answer: field<String?>('a', path), link: field<String?>('l', path));
 }
 
-final class const ReportParser({final String directory = "."}) {
+final class const ReportParser({
+  final String directory = ".",
+  final bool Function(String)? imageExists,
+}) {
   Report parse(
     String source, {
     required String defaultName,
@@ -89,7 +92,9 @@ final class const ReportParser({final String directory = "."}) {
         RegExp(r'[\\\x00-\x1f]').hasMatch(requested)) {
       _invalid('name', 'укажите путь к результату');
     }
-    if (requested.endsWith('/') || Directory(requested).existsSync()) {
+    if (requested.endsWith('/') ||
+        (const bool.fromEnvironment('dart.library.io') &&
+            Directory(requested).existsSync())) {
       return p.join(requested, defaultName);
     }
     final name = requested.replaceFirst(
@@ -150,7 +155,10 @@ final class const ReportParser({final String directory = "."}) {
 
   List<Illustration> _expand(_Map spec, String path) {
     final patterns = _paths(spec['pattern'], '$path.pattern');
-    final groups = ImageSequence(directory).discover(patterns, '$path.pattern');
+    final groups = ImageSequence(
+      directory,
+      imageExists,
+    ).discover(patterns, '$path.pattern');
     final answers = spec.field<_Map>('answers', path, {});
     final widths = spec.field<List>(
       'relativeWidths',

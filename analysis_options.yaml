@@ -28,3 +28,8 @@ include: package:lints/recommended.yaml
 
 # For additional information about configuring this file, see
 # https://dart.dev/tools/analysis
+
+# Flutter-приложение анализируется отдельно через flutter analyze.
+analyzer:
+  exclude:
+    - site/**

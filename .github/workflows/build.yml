@@ -67,3 +67,43 @@ jobs:
           name: test_gen-${{ matrix.target }}
           path: ${{ matrix.binary }}
           if-no-files-found: error
+
+  pages:
+    name: Build and deploy Flutter Web
+    needs: verify
+    if: github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - uses: actions/configure-pages@v5
+        id: pages
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze --no-pub --fatal-infos
+      - run: flutter test --no-pub test/render_test.dart
+      - run: flutter test --no-pub --platform chrome test/files_test.dart
+      - run: flutter build web --release --no-web-resources-cdn --no-pub --base-href "${{ steps.pages.outputs.base_path }}/"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/build/web
+      - uses: actions/deploy-pages@v4
+        id: deployment

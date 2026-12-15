@@ -2,7 +2,10 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-final class const ImageSequence(final String directory) {
+final class const ImageSequence(
+  final String directory, [
+  final bool Function(String)? exists,
+]) {
   Iterable<List<String>> discover(List<String> patterns, String field) sync* {
     if (!patterns.any((path) => p.normalize(path).contains('%d'))) {
       throw FormatException('$field — хотя бы один путь должен содержать %d');
@@ -28,6 +31,7 @@ final class const ImageSequence(final String directory) {
   bool _exists(String path) {
     // В Typst начальный / отсчитывается от корня документа.
     final relative = path.replaceFirst(RegExp(r'^/+'), '');
-    return File(p.join(directory, relative)).existsSync();
+    return exists?.call(relative) ??
+        File(p.join(directory, relative)).existsSync();
   }
 }

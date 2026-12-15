@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -22,8 +23,27 @@ const _page = PdfPageFormat(
   marginBottom: 2 * _mm,
 );
 
-final class DartPdfRenderer(final String directory) implements ReportRenderer {
-  late final _assets = _Assets(directory);
+final class DartPdfRenderer implements ReportRenderer {
+  final _Assets _assets;
+  final Future<void> Function(String, Uint8List) _save;
+
+  DartPdfRenderer(String directory)
+    : _assets = _Assets(
+        null,
+        (path) => File(p.join(directory, path)).readAsBytesSync(),
+      ),
+      _save = ((name, bytes) async {
+        final output = await ReportOutput.prepare(directory, name);
+        final file = File('${output.base}.pdf');
+        await file.writeAsBytes(bytes);
+        stdout.writeln(file.path);
+      });
+
+  DartPdfRenderer.memory({
+    required ByteData font,
+    required Uint8List Function(String) readImage,
+    required this._save,
+  }) : _assets = _Assets(font, readImage);
 
   @override
   Future<double> measurePages(Report report, Variant variant) async {
@@ -46,10 +66,7 @@ final class DartPdfRenderer(final String directory) implements ReportRenderer {
     } else {
       document.addPage(layout.packed(variants));
     }
-    final output = await ReportOutput.prepare(directory, report.name);
-    final file = File('${output.base}.pdf');
-    await file.writeAsBytes(await document.save());
-    stdout.writeln(file.path);
+    await _save(report.name, await document.save());
     return 0;
   }
 }
@@ -94,9 +111,12 @@ final class _VariantBlock extends pw.Inseparable {
   }
 }
 
-final class _Assets(final String directory) {
+final class _Assets(
+  final ByteData? font,
+  final Uint8List Function(String) readImage,
+) {
   final _images = <String, pw.MemoryImage>{};
-  late final ByteData _font = _readFont();
+  late final ByteData _font = font ?? _readFont();
 
   ByteData _readFont() {
     for (final path in [
@@ -119,14 +139,11 @@ final class _Assets(final String directory) {
       pw.Document(theme: pw.ThemeData.withFont(base: pw.Font.ttf(_font)));
 
   pw.Widget image(String path, double? width) {
-    final file = File(p.join(directory, path.replaceFirst(RegExp(r'^/+'), '')));
+    Uint8List bytes() => readImage(path.replaceFirst(RegExp(r'^/+'), ''));
     if (path.toLowerCase().endsWith('.svg')) {
-      return pw.SvgImage(svg: file.readAsStringSync(), width: width);
+      return pw.SvgImage(svg: utf8.decode(bytes()), width: width);
     }
-    final image = _images.putIfAbsent(
-      path,
-      () => pw.MemoryImage(file.readAsBytesSync()),
-    );
+    final image = _images.putIfAbsent(path, () => pw.MemoryImage(bytes()));
     final target = width ?? min(image.width! * 0.75, _page.availableWidth);
     return pw.Image(
       image,
