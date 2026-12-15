@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [ "blocks" ],
+  "properties": {
+    "name": { "type": "string", "minLength": 1, "pattern": "^[^\\\\\\x00-\\x1f]+$", "description": "Путь к файлу или каталогу результата" },
+    "maxPagesPerVariant": { "type": "number", "exclusiveMinimum": 0, "description": "Максимальная доля или число страниц на вариант" },
+    "fontSize": { "type": "number", "exclusiveMinimum": 0, "default": 10 },
+    "initialSeed": { "type": "integer", "default": 0 },
+    "variantCount": { "type": "integer", "minimum": 1, "default": 15 },
+    "noConsecutiveRepeats": { "type": "boolean", "default": true },
+    "numberBaseSubscripts": { "type": "boolean", "default": true, "description": "Нижние индексы для оснований систем счисления и верхние для степеней" },
+    "both": { "type": "boolean", "default": false },
+    "ansTable": { "type": "boolean", "default": false },
+    "col": { "type": "integer", "minimum": 1, "default": 1 },
+    "showAnswer": { "type": "boolean", "default": false },
+    "showLink": { "type": "boolean", "default": false },
+    "isMultipage": { "type": "boolean", "default": false },
+    "blocks": { "type": "array", "minItems": 1, "items": {
+        "type": "object", "required": [ "count", "questions" ],
+        "properties": {
+          "count": { "type": "integer", "minimum": 1 },
+          "questions": { "type": "array", "items": { "oneOf": [
+                { "type": "string" },
+                { "allOf": [ { "$ref": "#/$defs/solution" }, { "required": [ "q" ], "properties": { "q": { "type": "string" } } } ] }
+              ] } },
+          "images": { "oneOf": [
+              { "type": "array", "items": { "oneOf": [
+                    { "type": "string" },
+                    { "allOf": [ { "$ref": "#/$defs/solution" }, { "required": [ "i" ], "properties": { "i": { "oneOf": [ { "type": "string" }, { "$ref": "#/$defs/paths" } ] } } } ] }
+                  ] } },
+              { "type": "object", "required": [ "pattern" ], "properties": {
+                  "pattern": { "$ref": "#/$defs/paths", "contains": { "pattern": "%d" } },
+                  "relativeWidths": { "type": "array", "items": { "type": "number" } },
+                  "answers": { "type": "object", "additionalProperties": { "oneOf": [ { "type": "string" }, { "$ref": "#/$defs/solution" } ] } }
+                } }
+            ] }
+        }
+      } }
+  },
+  "$defs": {
+    "paths": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "solution": { "type": "object", "properties": { "a": { "type": "string" }, "l": { "type": "string" } } }
+  }
+}

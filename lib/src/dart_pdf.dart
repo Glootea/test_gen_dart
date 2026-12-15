@@ -1,0 +1,323 @@
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:path/path.dart' as p;
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+
+import 'domain.dart';
+import 'number_base.dart';
+import 'output.dart';
+import 'renderer.dart';
+
+const _mm = PdfPageFormat.mm;
+const _cutMargin = 7.0;
+const _page = PdfPageFormat(
+  210 * _mm,
+  297 * _mm,
+  marginLeft: 5 * _mm,
+  marginRight: 25 * _mm,
+  marginTop: 2 * _mm,
+  marginBottom: 2 * _mm,
+);
+
+final class DartPdfRenderer(final String directory) implements ReportRenderer {
+  late final _assets = _Assets(directory);
+
+  @override
+  Future<double> measurePages(Report report, Variant variant) async {
+    final end = _EndMarker();
+    final layout = _Layout(report, _assets);
+    final document = _assets.document();
+    document.addPage(layout.pages([...layout.body(variant), end]));
+    await document.save();
+    return end.pages;
+  }
+
+  @override
+  Future<int> publish(Report report, List<Variant> variants) async {
+    final layout = _Layout(report, _assets);
+    final document = _assets.document();
+    if (report.isMultipage) {
+      for (final variant in variants) {
+        document.addPage(layout.pages(layout.body(variant)));
+      }
+    } else {
+      document.addPage(layout.packed(variants));
+    }
+    final output = await ReportOutput.prepare(directory, report.name);
+    final file = File('${output.base}.pdf');
+    await file.writeAsBytes(await document.save());
+    stdout.writeln(file.path);
+    return 0;
+  }
+}
+
+// Координаты PDF отсчитываются от нижнего края листа.
+final class _EndMarker extends pw.SizedBox {
+  _EndMarker() : super(height: 0, width: 0);
+  late double pages;
+  @override
+  void paint(pw.Context context) {
+    super.paint(context);
+    pages =
+        context.pageNumber -
+        1 +
+        (_page.height - _page.marginTop - box!.bottom) / _page.availableHeight;
+  }
+}
+
+// Рисуем только после разбиения на страницы, когда известна верхняя граница блока.
+final class _VariantBlock extends pw.Inseparable {
+  _VariantBlock({required super.child});
+
+  @override
+  void paint(pw.Context context) {
+    final top = box!.top;
+    if (top < _page.height - _page.marginTop - 0.1) {
+      context.canvas
+        ..saveContext()
+        ..setStrokeColor(PdfColors.grey)
+        ..setLineWidth(0.5)
+        ..setLineDashPattern([3, 3])
+        ..drawLine(
+          _page.marginLeft,
+          top + _cutMargin,
+          _page.width - _page.marginRight,
+          top + _cutMargin,
+        )
+        ..strokePath()
+        ..restoreContext();
+    }
+    super.paint(context);
+  }
+}
+
+final class _Assets(final String directory) {
+  final _images = <String, pw.MemoryImage>{};
+  late final ByteData _font = _readFont();
+
+  ByteData _readFont() {
+    for (final path in [
+      '/System/Library/Fonts/Supplemental/Times New Roman.ttf',
+      '/usr/share/fonts/truetype/liberation2/LiberationSerif-Regular.ttf',
+      '/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf',
+      r'C:\Windows\Fonts\times.ttf',
+    ]) {
+      final file = File(path);
+      if (file.existsSync()) {
+        return ByteData.sublistView(file.readAsBytesSync());
+      }
+    }
+    throw const FileSystemException(
+      'Не найден шрифт Times New Roman, Liberation Serif или DejaVu Serif',
+    );
+  }
+
+  pw.Document document() =>
+      pw.Document(theme: pw.ThemeData.withFont(base: pw.Font.ttf(_font)));
+
+  pw.Widget image(String path, double? width) {
+    final file = File(p.join(directory, path.replaceFirst(RegExp(r'^/+'), '')));
+    if (path.toLowerCase().endsWith('.svg')) {
+      return pw.SvgImage(svg: file.readAsStringSync(), width: width);
+    }
+    final image = _images.putIfAbsent(
+      path,
+      () => pw.MemoryImage(file.readAsBytesSync()),
+    );
+    final target = width ?? min(image.width! * 0.75, _page.availableWidth);
+    return pw.Image(
+      image,
+      width: target,
+      height: min(target * image.height! / image.width!, _page.availableHeight),
+      fit: pw.BoxFit.contain,
+    );
+  }
+}
+
+final class const _Layout(final Report report, final _Assets assets) {
+  pw.MultiPage pages(List<pw.Widget> contents) =>
+      pw.MultiPage(pageFormat: _page, maxPages: 1000, build: (_) => contents);
+
+  pw.MultiPage packed(List<Variant> variants) => pw.MultiPage(
+    pageFormat: _page,
+    maxPages: 1000,
+    build: (context) => [
+      for (final variant in variants) ..._keepTogether(context, variant),
+    ],
+  );
+
+  // Если вариант выше листа, разрешаем переносы вместо обрезки.
+  Iterable<pw.Widget> _keepTogether(pw.Context context, Variant variant) sync* {
+    final group = _VariantBlock(
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: body(variant),
+      ),
+    );
+    group.layout(context, pw.BoxConstraints(maxWidth: _page.availableWidth));
+    if (group.box!.height <= _page.availableHeight) {
+      yield group;
+    } else {
+      if (variant.number > 1) yield pw.NewPage();
+      yield* body(variant);
+    }
+  }
+
+  pw.Widget _text(
+    String value, {
+    double? size,
+    PdfColor color = PdfColors.black,
+    bool formatIndices = false,
+  }) {
+    final fontSize = size ?? report.fontSize;
+    final style = pw.TextStyle(
+      fontSize: fontSize,
+      color: color,
+      lineSpacing: report.fontSize * 0.25,
+    );
+    final spans = formatIndices
+        ? report.numberBases.parts(value).toList()
+        : const <TextPart>[];
+    if (!spans.any((part) => part.position != TextPosition.normal)) {
+      return pw.Text(value, style: style, overflow: pw.TextOverflow.span);
+    }
+    return pw.RichText(
+      overflow: pw.TextOverflow.span,
+      text: pw.TextSpan(
+        style: style,
+        children: [
+          for (final part in spans)
+            if (part.position != TextPosition.normal)
+              pw.TextSpan(
+                text: part.text,
+                baseline:
+                    fontSize *
+                    (part.position == TextPosition.superscript ? 0.38 : -0.2),
+                style: pw.TextStyle(fontSize: fontSize * 0.65),
+              )
+            else
+              pw.TextSpan(text: part.text),
+        ],
+      ),
+    );
+  }
+
+  List<pw.Widget> body(Variant variant) => [
+    pw.Row(
+      children: [
+        _text('${variant.number}Вар  Класс'),
+        pw.SizedBox(width: 5 * report.fontSize),
+        _text('ФИО'),
+      ],
+    ),
+    for (final (i, task) in variant.tasks.indexed) ..._question(i + 1, task),
+    if (report.ansTable) ...[
+      pw.SizedBox(height: 6),
+      _answerForm(variant.tasks),
+    ] else if (report.showAnswer)
+      ..._answers(variant),
+    if (!report.isMultipage) pw.SizedBox(height: 2 * _cutMargin),
+  ];
+
+  Iterable<pw.Widget> _question(int number, Task task) sync* {
+    yield _text('$number: ${task.prompt.text}', formatIndices: true);
+    yield pw.SizedBox(height: 2);
+    if (task.illustration case final image?) {
+      yield* _pictures(image);
+      yield pw.SizedBox(height: 20);
+    }
+    if (task.prompt.solution?.link case final String link
+        when report.showLink) {
+      yield _text('Ссылка: $link', color: PdfColor.fromInt(0xff0074d9));
+    }
+  }
+
+  Iterable<pw.Widget> _pictures(Illustration image) sync* {
+    var row = <pw.Widget>[];
+    var used = 0.0;
+    for (final (i, path) in image.paths.indexed) {
+      final fraction = image.widths[i].toDouble();
+      if (row.isNotEmpty && used + fraction >= 1) {
+        yield pw.Row(
+          children: row,
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+        );
+        used = 0;
+        row = [];
+      }
+      final width = image.naturalSize
+          ? null
+          : fraction * (_page.width - _page.marginLeft);
+      row.add(assets.image(path, width));
+      used += fraction;
+    }
+    yield pw.Row(
+      children: row,
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+    );
+  }
+
+  pw.Widget _answerForm(List<Task> tasks) {
+    final count = min(tasks.length, report.col);
+    return pw.Table(
+      border: pw.TableBorder.all(width: 0.5),
+      columnWidths: {
+        for (var i = 0; i < count; i++) ...{
+          2 * i: const pw.IntrinsicColumnWidth(),
+          2 * i + 1: const pw.FlexColumnWidth(),
+        },
+      },
+      children: [
+        for (var start = 0; start < tasks.length; start += count)
+          pw.TableRow(
+            children: [
+              for (var i = start; i < start + count; i++) ...[
+                _cell(i < tasks.length ? '${i + 1}:' : '', padding: 5),
+                _cell(
+                  i < tasks.length && report.showAnswer
+                      ? tasks[i].answer ?? ''
+                      : '',
+                  padding: 5,
+                ),
+              ],
+            ],
+          ),
+      ],
+    );
+  }
+
+  List<pw.Widget> _answers(Variant variant) => [
+    pw.SizedBox(height: 14),
+    _text(
+      'Ответы на вариант ${variant.number}',
+      size: 1.5 * report.fontSize,
+      color: PdfColor.fromInt(0xffff4136),
+    ),
+    pw.SizedBox(height: 6),
+    pw.Table(
+      border: pw.TableBorder.all(width: 0.5),
+      columnWidths: {
+        0: const pw.IntrinsicColumnWidth(),
+        1: const pw.FlexColumnWidth(),
+      },
+      children: [
+        for (final (i, task) in variant.tasks.indexed)
+          pw.TableRow(
+            decoration: i.isEven
+                ? const pw.BoxDecoration(color: PdfColor.fromInt(0xffe5e5e5))
+                : null,
+            children: [_cell('${i + 1}'), _cell(task.answer ?? '')],
+          ),
+      ],
+    ),
+    pw.SizedBox(height: 9),
+  ];
+
+  pw.Widget _cell(String text, {double padding = 3}) => pw.Padding(
+    padding: pw.EdgeInsets.symmetric(horizontal: 5, vertical: padding),
+    child: _text(text, formatIndices: true),
+  );
+}

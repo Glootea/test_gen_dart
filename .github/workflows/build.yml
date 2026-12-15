@@ -1,0 +1,69 @@
+name: Build test_gen
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DART_VERSION: "3.14.3"
+
+jobs:
+  verify:
+    name: Analyze and test
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: ${{ env.DART_VERSION }}
+          architecture: arm64
+      - uses: typst-community/setup-typst@v5
+        with:
+          typst-version: "0.15.1"
+      - run: dart pub get --enforce-lockfile
+      - run: dart analyze --fatal-infos
+      - run: dart test --reporter expanded
+
+  build:
+    name: Build ${{ matrix.target }}
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows-x64
+            runner: windows-2025
+            arch: x64
+            binary: test_gen.exe
+          - target: macos-arm64
+            runner: macos-15
+            arch: arm64
+            binary: test_gen
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: ${{ env.DART_VERSION }}
+          architecture: ${{ matrix.arch }}
+      - run: dart pub get --enforce-lockfile
+      - name: Compile native executable
+        run: dart compile exe bin/test_gen.dart -o ${{ matrix.binary }}
+      - name: Check executable
+        run: ./${{ matrix.binary }} --help
+      - name: Upload executable
+        uses: actions/upload-artifact@v7
+        with:
+          name: test_gen-${{ matrix.target }}
+          path: ${{ matrix.binary }}
+          if-no-files-found: error
