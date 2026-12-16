@@ -17,6 +17,7 @@ final class Draft._(final Json data, final Map<Json, String> shorthand) {
     dynamic restore(dynamic value) => switch (value) {
       Map() => value.map<String, dynamic>((k, v) => MapEntry(k, restore(v))),
       List() => value.map(restore).toList(),
+      BigInt() => value.toInt(),
       _ => value,
     };
     final Json data = restore(root);

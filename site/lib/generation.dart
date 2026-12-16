@@ -22,7 +22,12 @@ base class Generation {
     final r = const ReportParser(expandImageSequences: false)
         .parse(text, defaultName: name);
     return {
-      'data': jsonDecode(text),
+      // JS Number arrives as double in WASM. BigInt preserves both the
+      // integer type and all 64 bits across the worker boundary.
+      'data': jsonDecode(
+        text,
+        reviver: (_, value) => value is int ? BigInt.from(value) : value,
+      ),
       'flags': {
         'both': r.both,
         'showAnswer': r.showAnswer,
