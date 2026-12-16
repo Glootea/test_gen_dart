@@ -66,10 +66,39 @@ final class DartPdfRenderer._(
     } else {
       document.addPage(layout.packed(variants));
     }
+    if (report.showAnswer && variants.isNotEmpty) {
+      document.addPage(
+        layout.pages([
+          for (final variant in variants) ...layout.answers(variant),
+        ]),
+      );
+    }
     await _save(report.name, await document.save());
     return 0;
   }
 }
+
+// Привязываем переход к номеру, чтобы длинное задание могло занять несколько страниц.
+final class _QuestionLink extends pw.AnnotationLink {
+  _QuestionLink(int variant, this.number)
+    : id = '$variant-$number',
+      super('answer-$variant-$number');
+
+  final int number;
+  final String id;
+
+  @override
+  PdfAnnot build(pw.Context context, PdfRect? box) {
+    context.document.pdfNames.addDest(
+      'question-$id',
+      context.page,
+      posY: context.localToGlobal(box!).top,
+    );
+    return super.build(context, box);
+  }
+}
+
+final _linkColor = PdfColor.fromInt(0xff0055aa);
 
 // Координаты PDF отсчитываются от нижнего края листа.
 final class _EndMarker() extends pw.SizedBox {
@@ -186,6 +215,7 @@ final class const _Layout(final Report report, final _Assets assets) {
     double? size,
     PdfColor color = PdfColors.black,
     bool formatIndices = false,
+    _QuestionLink? questionLink,
   }) {
     final fontSize = size ?? report.fontSize;
     final style = pw.TextStyle(
@@ -196,7 +226,8 @@ final class const _Layout(final Report report, final _Assets assets) {
     final spans = formatIndices
         ? report.numberBases.parts(value).toList()
         : const <TextPart>[];
-    if (!spans.any((part) => part.position != TextPosition.normal)) {
+    if (questionLink == null &&
+        !spans.any((part) => part.position != TextPosition.normal)) {
       return pw.Text(value, style: style, overflow: pw.TextOverflow.span);
     }
     return pw.RichText(
@@ -204,6 +235,12 @@ final class const _Layout(final Report report, final _Assets assets) {
       text: pw.TextSpan(
         style: style,
         children: [
+          if (questionLink != null)
+            pw.TextSpan(
+              text: '${questionLink.number}: ',
+              style: pw.TextStyle(color: _linkColor),
+              annotation: questionLink,
+            ),
           for (final part in spans)
             if (part.position != TextPosition.normal)
               pw.TextSpan(
@@ -228,17 +265,21 @@ final class const _Layout(final Report report, final _Assets assets) {
         _text('ФИО'),
       ],
     ),
-    for (final (i, task) in variant.tasks.indexed) ..._question(i + 1, task),
-    if (report.ansTable) ...[
+    for (final (i, task) in variant.tasks.indexed)
+      ..._question(variant.number, i + 1, task),
+    if (report.ansTable && !report.showAnswer) ...[
       pw.SizedBox(height: 6),
-      _answerForm(variant.tasks),
-    ] else if (report.showAnswer)
-      ..._answers(variant),
+      _answerForm(variant),
+    ],
     if (!report.isMultipage) pw.SizedBox(height: 2 * _cutMargin),
   ];
 
-  Iterable<pw.Widget> _question(int number, Task task) sync* {
-    yield _text('$number: ${task.prompt.text}', formatIndices: true);
+  Iterable<pw.Widget> _question(int variant, int number, Task task) sync* {
+    yield _text(
+      report.showAnswer ? task.prompt.text : '$number: ${task.prompt.text}',
+      formatIndices: true,
+      questionLink: report.showAnswer ? _QuestionLink(variant, number) : null,
+    );
     yield pw.SizedBox(height: 2);
     if (task.illustration case final image?) {
       yield* _pictures(image);
@@ -275,7 +316,8 @@ final class const _Layout(final Report report, final _Assets assets) {
     );
   }
 
-  pw.Widget _answerForm(List<Task> tasks) {
+  pw.Widget _answerForm(Variant variant) {
+    final tasks = variant.tasks;
     final count = min(tasks.length, report.col);
     return pw.Table(
       border: pw.TableBorder.all(width: 0.5),
@@ -290,13 +332,12 @@ final class const _Layout(final Report report, final _Assets assets) {
           pw.TableRow(
             children: [
               for (var i = start; i < start + count; i++) ...[
-                _cell(i < tasks.length ? '${i + 1}:' : '', padding: 5),
-                _cell(
-                  i < tasks.length && report.showAnswer
-                      ? tasks[i].answer ?? ''
-                      : '',
-                  padding: 5,
-                ),
+                if (i < tasks.length && report.showAnswer)
+                  ..._answerCells(variant, i)
+                else ...[
+                  _cell(i < tasks.length ? '${i + 1}:' : '', padding: 5),
+                  _cell('', padding: 5),
+                ],
               ],
             ],
           ),
@@ -304,7 +345,28 @@ final class const _Layout(final Report report, final _Assets assets) {
     );
   }
 
-  List<pw.Widget> _answers(Variant variant) => [
+  List<pw.Widget> _answerCells(Variant variant, int index) {
+    final number = index + 1;
+    final id = '${variant.number}-$number';
+    final padding = report.ansTable ? 5.0 : 3.0;
+    pw.Widget link(String value, {bool label = false}) => pw.Link(
+      destination: 'question-$id',
+      child: _cell(
+        value,
+        padding: padding,
+        color: label ? _linkColor : PdfColors.black,
+      ),
+    );
+    return [
+      pw.Anchor(
+        name: 'answer-$id',
+        child: link(report.ansTable ? '$number:' : '$number', label: true),
+      ),
+      link(variant.tasks[index].answer ?? ''),
+    ];
+  }
+
+  List<pw.Widget> answers(Variant variant) => [
     pw.SizedBox(height: 14),
     _text(
       'Ответы на вариант ${variant.number}',
@@ -312,27 +374,34 @@ final class const _Layout(final Report report, final _Assets assets) {
       color: PdfColor.fromInt(0xffff4136),
     ),
     pw.SizedBox(height: 6),
-    pw.Table(
-      border: pw.TableBorder.all(width: 0.5),
-      columnWidths: {
-        0: const pw.IntrinsicColumnWidth(),
-        1: const pw.FlexColumnWidth(),
-      },
-      children: [
-        for (final (i, task) in variant.tasks.indexed)
-          pw.TableRow(
-            decoration: i.isEven
-                ? const pw.BoxDecoration(color: PdfColor.fromInt(0xffe5e5e5))
-                : null,
-            children: [_cell('${i + 1}'), _cell(task.answer ?? '')],
-          ),
-      ],
-    ),
+    if (report.ansTable)
+      _answerForm(variant)
+    else
+      pw.Table(
+        border: pw.TableBorder.all(width: 0.5),
+        columnWidths: {
+          0: const pw.IntrinsicColumnWidth(),
+          1: const pw.FlexColumnWidth(),
+        },
+        children: [
+          for (var i = 0; i < variant.tasks.length; i++)
+            pw.TableRow(
+              decoration: i.isEven
+                  ? const pw.BoxDecoration(color: PdfColor.fromInt(0xffe5e5e5))
+                  : null,
+              children: _answerCells(variant, i),
+            ),
+        ],
+      ),
     pw.SizedBox(height: 9),
   ];
 
-  pw.Widget _cell(String text, {double padding = 3}) => pw.Padding(
+  pw.Widget _cell(
+    String text, {
+    required double padding,
+    PdfColor color = PdfColors.black,
+  }) => pw.Padding(
     padding: pw.EdgeInsets.symmetric(horizontal: 5, vertical: padding),
-    child: _text(text, formatIndices: true),
+    child: _text(text, formatIndices: true, color: color),
   );
 }

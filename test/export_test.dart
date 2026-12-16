@@ -17,6 +17,46 @@ void main() {
     }
   });
 
+  for (final form in [false, true]) {
+    test(
+      'Dart PDF связывает задания с ответами в конце, ansTable=$form',
+      () async {
+        final dir = Directory.systemTemp.createTempSync('links_');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        final report = const ReportParser().parse(
+          jsonEncode({
+            'showAnswer': true,
+            'ansTable': form,
+            'col': 2,
+            'variantCount': 2,
+            'noConsecutiveRepeats': false,
+            'blocks': [
+              {
+                'count': 2,
+                'questions': [
+                  {'q': 'А', 'a': '1'},
+                  {'q': 'Б', 'a': '2'},
+                ],
+              },
+            ],
+          }),
+          defaultName: '${dir.path}/links',
+        );
+        await generateReport(report, DartPdfRenderer(dir.path));
+        final pdf = latin1.decode(
+          File('${dir.path}/links.pdf').readAsBytesSync(),
+        );
+        final pages = RegExp(r'/Kids\[(\d+) 0 R (\d+) 0 R\]').firstMatch(pdf)!;
+        for (final id in ['1-1', '1-2', '2-1', '2-2']) {
+          expect(pdf, contains('(question-$id)<</D[${pages[1]} 0 R/XYZ'));
+          expect(pdf, contains('(answer-$id)<</D[${pages[2]} 0 R/XYZ'));
+          expect(pdf, contains('/GoTo/D(answer-$id)'));
+          expect(pdf, contains('/GoTo/D(question-$id)'));
+        }
+      },
+    );
+  }
+
   for (final engine in ['typst', 'dart']) {
     test(
       'Парный экспорт $engine с таблицей и неполной последней строкой',
