@@ -1,4 +1,5 @@
 name: test_gen
+publish_to: none
 description: Генератор вариантов заданий в Typst и PDF.
 version: 1.0.0
 # repository: https://github.com/my_org/my_repo
@@ -10,7 +11,12 @@ environment:
 dependencies:
   args: ^2.7.0
   path: ^1.9.0
-  pdf: ^3.13.1
+  test_gen_core:
+    path: packages/test_gen_core
+  dart_renderer:
+    path: packages/dart_renderer
+  typst_renderer:
+    path: packages/typst_renderer
 
 dev_dependencies:
   image: ^4.12.0

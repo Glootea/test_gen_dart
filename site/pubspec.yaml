@@ -8,8 +8,10 @@ dependencies:
     sdk: flutter
   material_ui: ^1.13.0
   path: ^1.9.0
-  test_gen:
-    path: ..
+  test_gen_core:
+    path: ../packages/test_gen_core
+  dart_renderer:
+    path: ../packages/dart_renderer
   web: ^1.1.1
 
 dev_dependencies:

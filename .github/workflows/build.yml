@@ -28,10 +28,12 @@ jobs:
           typst-version: "0.15.1"
       - run: dart pub get --enforce-lockfile
       - run: dart analyze --fatal-infos
-      - name: Compile CLI once and run tests
+      - name: Compile both renderers and run tests
         env:
           TEST_GEN_CLI: ${{ runner.temp }}/test_gen.dill
+          TEST_GEN_TYPST_CLI: ${{ runner.temp }}/test_gen_typst.dill
         run: |
+          dart compile kernel -DRENDERER=typst bin/test_gen.dart -o "$TEST_GEN_TYPST_CLI"
           dart compile kernel bin/test_gen.dart -o "$TEST_GEN_CLI"
           dart test --reporter expanded
 

@@ -90,6 +90,7 @@ void main() {
     expect(attempts, 11);
   });
   test('Typst измеряет высоту до обрезки и учитывает переносы', () async {
+    // ignore: deprecated_member_use
     final typst = TypstProcess(Directory.current.path);
     for (final multipage in [true, false]) {
       final r = report(1.5, text: 'Строка\n' * 90, multipage: multipage);

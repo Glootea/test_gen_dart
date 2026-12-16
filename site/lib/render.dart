@@ -1,6 +1,7 @@
+import 'package:dart_renderer/dart_renderer.dart';
 import 'package:path/path.dart' as p;
 import 'package:flutter/services.dart';
-import 'package:test_gen/test_gen.dart';
+import 'package:test_gen_core/test_gen_core.dart';
 
 Future<Map<String, Uint8List>> renderPdf(
   Report report,

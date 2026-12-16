@@ -2,24 +2,15 @@ import 'dart:io';
 
 import 'package:args/args.dart';
 
-enum Engine { typst, dart }
-
 final class const Options(
   final File config,
   final String? name,
-  final Engine engine,
   final Map<String, Object?> overrides,
 );
 
 final class CommandLine() {
   final _parser = ArgParser()
     ..addFlag('help', abbr: 'h', negatable: false, help: 'Показать справку.')
-    ..addOption(
-      'renderer',
-      allowed: ['typst', 'dart'],
-      defaultsTo: 'typst',
-      help: 'Рендерер PDF.',
-    )
     ..addOption(
       'variants',
       aliases: ['variant-count'],
@@ -90,11 +81,9 @@ final class CommandLine() {
         'Укажите конфигурацию и при необходимости путь к результату',
       );
     }
-    final renderer = Engine.values.byName(args.option('renderer')!);
     return Options(
       File(args.rest.first).absolute,
       args.rest.skip(1).firstOrNull,
-      renderer,
       _overrides(args),
     );
   }

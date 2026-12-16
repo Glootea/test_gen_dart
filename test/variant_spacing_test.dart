@@ -12,9 +12,11 @@ void main() {
       '{"maxPagesPerVariant":0.16666666666666666,"variantCount":2,"noConsecutiveRepeats":false,"blocks":[{"count":1,"questions":["A"]}]}',
       defaultName: 'two',
     );
+    // ignore: deprecated_member_use
     final renderer = TypstProcess(dir.path);
     final variants = await VariantGenerator(measurePages: renderer.measurePages)
         .generate(report);
+    // ignore: deprecated_member_use
     final source = const TypstRenderer().render(report, variants);
     await File('${dir.path}/two.typ').writeAsString(source);
     final result = await Process.run('typst', [

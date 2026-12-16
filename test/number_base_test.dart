@@ -40,6 +40,7 @@ void main() {
         defaultName: 'A',
       );
       final variants = await const VariantGenerator().generate(report);
+      // ignore: deprecated_member_use
       final source = const TypstRenderer().render(report, variants);
       expect(source, contains('A₁₆²¹'));
       expect(source, contains('10₁₀²¹'));

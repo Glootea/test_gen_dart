@@ -158,8 +158,9 @@ void main() {
       '{"variantCount":1,"blocks":[{"count":1,"questions":["A"]}]}',
     );
     expect(
+      // ignore: deprecated_member_use
       const TypstRenderer().render(report, await generator.generate(report)),
-      startsWith(File('typst/components.typ').readAsStringSync()),
+      startsWith(File('packages/typst_renderer/typst/components.typ').readAsStringSync()),
     );
   });
 

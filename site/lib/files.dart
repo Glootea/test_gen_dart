@@ -3,7 +3,7 @@ import 'dart:js_interop';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
-import 'package:test_gen/test_gen.dart';
+import 'package:test_gen_core/test_gen_core.dart';
 import 'package:web/web.dart' as web;
 
 Future<Map<String, web.File>> pickFiles(bool folder) async {

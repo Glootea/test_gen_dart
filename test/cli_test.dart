@@ -15,9 +15,9 @@ void main() {
     config = File('${input.path}/работа.json');
   });
   tearDown(() => dir.deleteSync(recursive: true));
-  Future<ProcessResult> run([String? name]) => Process.run(
+  Future<ProcessResult> run([String? name, String? renderer]) => Process.run(
     Platform.resolvedExecutable,
-    [cliScript, config.path, ?name],
+    [...cliScript(renderer), config.path, ?name],
     workingDirectory: dir.path,
   );
 
@@ -26,7 +26,7 @@ void main() {
       config.writeAsStringSync(
         '{"name":"Другое","variantCount":1,"blocks":[{"count":1,"questions":["A"]}]}',
       );
-      final result = await run(name);
+      final result = await run(name, 'typst');
       expect(result.exitCode, 0, reason: result.stderr.toString());
       for (final ext in ['typ', 'pdf']) {
         expect(File('${dir.path}/Итог 1.$ext').existsSync(), isTrue);
@@ -43,7 +43,7 @@ void main() {
     final result = await run(target);
     expect(result.exitCode, 0, reason: result.stderr.toString());
     expect(File('$targetработа.pdf').existsSync(), isTrue);
-    expect(File('$targetработа.typ').existsSync(), isTrue);
+    expect(File('$targetработа.typ').existsSync(), isFalse);
   });
 
   test('Существующий каталог определяется в рабочей директории', () async {
@@ -57,8 +57,8 @@ void main() {
     expect(input.listSync(), hasLength(1));
   });
 
-  test('Неизвестный рендерер отклоняется до чтения файла', () async {
-    final result = await run('--renderer=other');
+  test('Флаг выбора рендерера больше не принимается', () async {
+    final result = await run('--renderer=typst');
     expect(result.exitCode, 64);
     expect(result.stderr, contains('--renderer'));
   });
@@ -94,7 +94,7 @@ void main() {
       }
       final result = await Process.run(
         Platform.resolvedExecutable,
-        [cliScript, '--renderer=dart', config.path, 'Год/Класс/Кириллица.pdf'],
+        [...cliScript(), config.path, 'Год/Класс/Кириллица.pdf'],
         workingDirectory: dir.path,
         environment: {'PATH': dir.path},
       );
@@ -112,7 +112,7 @@ void main() {
     config.writeAsStringSync(
       '{"variantCount":1,"maxPagesPerVariant":0.001,"blocks":[{"count":1,"questions":["A"]}]}',
     );
-    final result = await run('--renderer=dart');
+    final result = await run();
     expect(result.exitCode, 1);
     expect(result.stderr, contains('10 повторных'));
     expect(dir.listSync(), hasLength(1));
@@ -123,7 +123,7 @@ void main() {
         '{"noConsecutiveRepeats":true,"maxPagesPerVariant":0.001,"blocks":[{"count":1,"questions":["A"]}]}';
     config.writeAsStringSync(source);
     final result = await Process.run(Platform.resolvedExecutable, [
-      cliScript,
+      ...cliScript('typst'),
       '--variants=2',
       config.path,
       'Итог',
@@ -162,7 +162,7 @@ void main() {
         ],
       }),
     );
-    final result = await run();
+    final result = await run(null, 'typst');
     expect(result.exitCode, 0, reason: result.stderr.toString());
     final source = File('${dir.path}/работа.typ');
     await source.writeAsString(
@@ -182,13 +182,13 @@ void main() {
     );
   });
 
-  test('Превышение лимита не оставляет файлов', () async {
+  test('Неизвестный RENDERER отклоняется', () async {
     config.writeAsStringSync(
-      '{"variantCount":1,"maxPagesPerVariant":0.001,"blocks":[{"count":1,"questions":["A"]}]}',
+      '{"variantCount":1,"blocks":[{"count":1,"questions":["A"]}]}',
     );
-    final result = await run();
+    final result = await run(null, 'other');
     expect(result.exitCode, 1);
-    expect(result.stderr, contains('10 повторных'));
+    expect(result.stderr, contains('RENDERER'));
     expect(dir.listSync(), hasLength(1));
   });
 
@@ -227,7 +227,7 @@ void main() {
     File('${input.path}/fig-1.svg').writeAsStringSync(
       '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><circle cx="5" cy="5" r="4"/></svg>',
     );
-    final result = await run('--renderer=typst');
+    final result = await run(null, 'typst');
     expect(result.exitCode, 0, reason: result.stderr.toString());
     final base = '${dir.path}/Архив/Класс/Моя работа';
     expect(File('$base.pdf').readAsBytesSync().take(5), ascii.encode('%PDF-'));

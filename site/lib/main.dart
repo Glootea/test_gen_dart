@@ -2,7 +2,7 @@ import 'dart:js_interop';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:test_gen/test_gen.dart' show Report;
+import 'package:test_gen_core/test_gen_core.dart' show Report;
 import 'package:web/web.dart' as web;
 
 import 'files.dart';

@@ -1,9 +1,12 @@
 import 'dart:convert';
 
-import 'domain.dart';
-import 'number_base.dart';
+import 'package:test_gen_core/test_gen_core.dart';
+
 import 'components.g.dart';
 
+@Deprecated(
+  'Поддержка Typst остановлена до явного уведомления. Обновляйте только интерфейсы для совместимости. Реализацию не изменяйте.',
+)
 final class const TypstRenderer() {
   String render(
     Report report,

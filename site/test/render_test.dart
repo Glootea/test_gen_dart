@@ -4,7 +4,7 @@ library;
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:test_gen/test_gen.dart';
+import 'package:test_gen_core/test_gen_core.dart';
 import 'package:test_gen_web/render.dart';
 
 void main() {

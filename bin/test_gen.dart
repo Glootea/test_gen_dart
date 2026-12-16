@@ -36,9 +36,5 @@ Future<int> _generate(Options options) async {
     outputName: options.name,
     overrides: options.overrides,
   );
-  final ReportRenderer renderer = switch (options.engine) {
-    Engine.typst => TypstProcess(directory),
-    Engine.dart => DartPdfRenderer(directory),
-  };
-  return generateReport(report, renderer);
+  return generateReport(report, createRenderer(directory));
 }

@@ -17,13 +17,13 @@
 Архивы последней успешной сборки каждой ветки доступны через [nightly.link](https://nightly.link/).
 
 | Платформа | Ссылка |
-|---|---|---|
-| Windows x64 | [test_gen.exe (ZIP)](https://nightly.link/Glootea/test_gen_dart/workflows/build/main/test_gen-windows-x64.zip) | 
-| macOS Apple Silicon | [test_gen (ZIP)](https://nightly.link/Glootea/test_gen_dart/workflows/build/main/test_gen-macos-arm64.zip) | 
+|---|--- |
+| Windows x64 | [test_gen.exe](https://nightly.link/Glootea/test_gen_dart/workflows/build/main/test_gen-windows-x64.zip) | 
+| macOS Apple Silicon | [test_gen](https://nightly.link/Glootea/test_gen_dart/workflows/build/main/test_gen-macos-arm64.zip) | 
 
 Ссылки работают для публичного репозитория после первой успешной сборки соответствующей ветки, пока GitHub хранит артефакты. Скачать их напрямую можно в разделе Artifacts нужного запуска [GitHub Actions](https://github.com/Glootea/test_gen_dart/actions/workflows/build.yml).
 
-Распакуйте архив. На macOS выполните `chmod +x ./test_gen` и затем `./test_gen --help`. На Windows запустите `.\test_gen.exe --help` в PowerShell. Для работы без установленного Typst используйте `--renderer=dart`.
+Распакуйте архив. На macOS выполните `chmod +x ./test_gen` и затем `./test_gen --help`. На Windows запустите `.\test_gen.exe --help` в PowerShell. Для готовых сборок Typst не нужен.
 
 ## Запуск
 
@@ -34,20 +34,16 @@
 ./build/test_gen example/report.json "Контрольная 10А.pdf"
 ```
 
-В первом примере в текущей рабочей директории появятся `Системы счисления.typ` и `Системы счисления.pdf`. Во втором — `Контрольная 10А.typ` и `Контрольная 10А.pdf`. Второй аргумент имеет приоритет над `name`. Можно указать абсолютный или относительный путь. Расширение `.pdf` или `.typ` можно опустить. Одноимённые файлы перезаписываются. По умолчанию используется имя конфигурации. Изображения ищутся относительно JSON. В .typ встроены выбранные задания и компоненты. Для повторной компиляции нужны только Typst и использованные изображения.
-
-```sh
-typst compile "Системы счисления.typ"
-```
+В первом примере в текущей рабочей директории появится `Системы счисления.pdf`, во втором — `Контрольная 10А.pdf`. Второй аргумент имеет приоритет над `name`. Можно указать абсолютный или относительный путь. Расширение `.pdf` или `.typ` можно опустить. Одноимённые файлы перезаписываются. По умолчанию используется имя конфигурации. Изображения ищутся относительно JSON.
 
 ## Каталог результата
 
 ```sh
 ./build/test_gen example/report.json "Отчёты/10А/Декабрь/Работа.pdf"
-./build/test_gen example/report.json "/tmp/Отчёты/10А/" --renderer=dart
+./build/test_gen example/report.json "/tmp/Отчёты/10А/"
 ```
 
-Относительный путь результата отсчитывается от текущей рабочей директории запуска. Первый пример создаёт `Отчёты/10А/Декабрь/Работа.pdf` и `Работа.typ`. Во втором примере получится `/tmp/Отчёты/10А/report.pdf`. Для новой папки без имени файла добавьте `/` в конце пути. Все недостающие каталоги создаются автоматически. Те же правила действуют для `name` в JSON.
+Относительный путь результата отсчитывается от текущей рабочей директории запуска. Первый пример создаёт `Отчёты/10А/Декабрь/Работа.pdf`. Во втором примере получится `/tmp/Отчёты/10А/report.pdf`. Для новой папки без имени файла добавьте `/` в конце пути. Все недостающие каталоги создаются автоматически. Те же правила действуют для `name` в JSON.
 
 При сохранении в другую папку Typst получает копии использованных изображений в `<имя>.assets/` рядом с документом. Для повторной компиляции сохраните эту папку вместе с `.typ`. В режиме Dart изображения встроены в PDF.
 
@@ -63,14 +59,18 @@ typst compile "Системы счисления.typ"
 
 Между вариантами на одном листе автоматически печатается пунктирная линия разреза. По обе стороны линии отведено по 7 пунктов (около 2,5 мм) для резки. На границах страниц линии нет.
 
-## Выбор рендерера
+## Выбор рендерера при сборке
+
+По умолчанию CLI использует [Dart](packages/dart_renderer) (`-DRENDERER=dart`). Он создаёт PDF через пакет `pdf`. Нужен системный шрифт Times New Roman, Liberation Serif или DejaVu Serif. Веб-версия подключает только Dart.
+
+Для CLI задайте `RENDERER` при запуске из исходников или компиляции. Флаг `--renderer` удалён.
 
 ```sh
-./build/test_gen example/report.json "Варианты Typst" --renderer=typst
-./build/test_gen example/report.json "Варианты Dart" --renderer=dart
+dart run -DRENDERER=dart bin/test_gen.dart example/report.json
+dart compile exe -DRENDERER=typst bin/test_gen.dart -o build/test_gen_typst
 ```
 
-По умолчанию используется Typst из PATH. Режим Dart создаёт только PDF через пакет `pdf`. Для него нужен системный шрифт Times New Roman, Liberation Serif или DejaVu Serif. На macOS используется Times New Roman. В этом режиме Typst не запускается даже для проверки лимита страниц.
+**[Typst](packages/typst_renderer) устарел (deprecated). Поддержка остановлена до явного уведомления.** При изменениях в [общем пакете](packages/test_gen_core) обновляйте только интерфейсы Typst для совместимости. Реализацию не меняйте. Для запуска этой сборки нужен `typst` в PATH.
 
 Оба режима используют общий генератор заданий. Различия в метриках шрифтов и переносах могут повлиять на число страниц и на повторный выбор заданий при включённом лимите. Если целый вариант выше листа и лимит не задан, Dart разрешает перенос на следующий лист.
 
@@ -80,7 +80,7 @@ typst compile "Системы счисления.typ"
 
 ```sh
 ./build/test_gen example/report.json "Для класса" --variants=30 --seed=42 --font-size=10 --no-answers --no-links --multipage
-./build/test_gen example/report.json "Для проверки" --variants=30 --seed=42 --answers --links --renderer=dart
+./build/test_gen example/report.json "Для проверки" --variants=30 --seed=42 --answers --links
 ```
 
 | JSON | Включить или задать | Отключить |
@@ -145,11 +145,10 @@ typst compile "Системы счисления.typ"
 
 ## Сборка и проверки
 
-После отправки коммитов в `main` или `master`, включая слияния PR, [workflow](.github/workflows/build.yml) запускает анализатор и тесты на macOS. После их успешного завершения Windows x64 и macOS ARM64 собирают исполняемые файлы параллельно. Каждая сборка проверяет запуск `--help` перед загрузкой артефакта. Для ручного запуска выберите Run workflow в GitHub Actions.
+После отправки коммитов в `main` или `master`, включая слияния PR, [workflow](.github/workflows/build.yml) запускает анализатор и тесты на Ubuntu. После их успешного завершения Windows x64 и macOS ARM64 собирают исполняемые файлы параллельно. Каждая сборка проверяет запуск `--help` перед загрузкой артефакта. Для ручного запуска выберите Run workflow в GitHub Actions.
 
 ```sh
 dart pub get
-dart tool/embed.dart
 mkdir -p build
 dart compile exe bin/test_gen.dart -o build/test_gen
 dart analyze
@@ -157,4 +156,4 @@ dart test
 TEST_GEN_EXAMPLES="/путь/к/test_gen_template" dart test
 ```
 
-После изменения [компонентов Typst](typst/components.typ) повторите встраивание и сборку. Переменная TEST_GEN_EXAMPLES подключает проверки исходных JSON без записи в их каталог.
+Для полного набора проверок нужен Typst. Переменная TEST_GEN_EXAMPLES подключает проверки исходных JSON без записи в их каталог.

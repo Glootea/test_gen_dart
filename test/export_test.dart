@@ -42,10 +42,9 @@ void main() {
           }),
         );
         final result = await Process.run(Platform.resolvedExecutable, [
-          cliScript,
+          ...cliScript(engine),
           'config.json',
           'out/Варианты.pdf',
-          '--renderer=$engine',
           '--both',
           '--ans-table',
           '--col=2',

@@ -7,10 +7,8 @@ import 'package:path/path.dart' as p;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
-import 'domain.dart';
-import 'number_base.dart';
-import 'output.dart';
-import 'renderer.dart';
+import 'package:test_gen_core/test_gen_core.dart';
+import 'package:test_gen_core/output.dart';
 
 const _mm = PdfPageFormat.mm;
 const _cutMargin = 7.0;
@@ -86,9 +84,7 @@ final class _EndMarker extends pw.SizedBox {
 }
 
 // Рисуем только после разбиения на страницы, когда известна верхняя граница блока.
-final class _VariantBlock extends pw.Inseparable {
-  _VariantBlock({required super.child});
-
+final class _VariantBlock({required super.child}) extends pw.Inseparable {
   @override
   void paint(pw.Context context) {
     final top = box!.top;
