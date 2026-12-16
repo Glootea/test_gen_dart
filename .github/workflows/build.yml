@@ -84,6 +84,8 @@ jobs:
 
   pages:
     name: Build and deploy Flutter Web
+    env:
+      PAGES_ARTIFACT: github-pages-${{ github.run_attempt }}
     needs: verify
     if: github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
     runs-on: ubuntu-latest
@@ -115,6 +117,9 @@ jobs:
       - run: flutter build web --wasm --release --no-web-resources-cdn --no-pub --base-href "${{ steps.pages.outputs.base_path }}/"
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: ${{ env.PAGES_ARTIFACT }}
           path: site/build/web
       - uses: actions/deploy-pages@v4
         id: deployment
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT }}
