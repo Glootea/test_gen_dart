@@ -10,7 +10,7 @@ const generator = VariantGenerator();
 Report parse(String data) => parser.parse(data, defaultName: 'Работа');
 Future<List<Variant>> generate(String data) => generator.generate(parse(data));
 
-class FirstIndex implements Random {
+class FirstIndex() implements Random {
   int calls = 0;
   @override
   int nextInt(int max) {
@@ -160,7 +160,9 @@ void main() {
     expect(
       // ignore: deprecated_member_use
       const TypstRenderer().render(report, await generator.generate(report)),
-      startsWith(File('packages/typst_renderer/typst/components.typ').readAsStringSync()),
+      startsWith(
+        File('packages/typst_renderer/typst/components.typ').readAsStringSync(),
+      ),
     );
   });
 

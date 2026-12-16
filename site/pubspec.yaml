@@ -1,5 +1,6 @@
 name: test_gen_web
 publish_to: none
+resolution: workspace
 environment:
   sdk: ^3.13.0
 
@@ -8,10 +9,8 @@ dependencies:
     sdk: flutter
   material_ui: ^1.13.0
   path: ^1.9.0
-  test_gen_core:
-    path: ../packages/test_gen_core
-  dart_renderer:
-    path: ../packages/dart_renderer
+  test_gen_core: any
+  dart_renderer: any
   web: ^1.1.1
 
 dev_dependencies:

@@ -32,6 +32,8 @@ extension on _Map {
 final class const ReportParser({
   final String directory = ".",
   final bool Function(String)? imageExists,
+  // Editors can inspect the configuration before image files are available.
+  final bool expandImageSequences = true,
 }) {
   Report parse(
     String source, {
@@ -155,11 +157,24 @@ final class const ReportParser({
 
   List<Illustration> _expand(_Map spec, String path) {
     final patterns = _paths(spec['pattern'], '$path.pattern');
-    final groups = ImageSequence(
-      directory,
-      imageExists,
-    ).discover(patterns, '$path.pattern');
+    if (!patterns.any((path) => path.contains('%d'))) {
+      _invalid('$path.pattern', 'хотя бы один путь должен содержать %d');
+    }
+    final groups = expandImageSequences
+        ? ImageSequence(
+            directory,
+            imageExists,
+          ).discover(patterns, '$path.pattern')
+        : [patterns];
     final answers = spec.field<_Map>('answers', path, {});
+    if (!expandImageSequences) {
+      for (final entry in answers.entries) {
+        if (entry.value is! String) {
+          final field = '$path.answers.${entry.key}';
+          _as<_Map>(entry.value, field).solution(field);
+        }
+      }
+    }
     final widths = spec.field<List>(
       'relativeWidths',
       path,

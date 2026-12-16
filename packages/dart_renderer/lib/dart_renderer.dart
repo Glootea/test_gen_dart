@@ -21,27 +21,29 @@ const _page = PdfPageFormat(
   marginBottom: 2 * _mm,
 );
 
-final class DartPdfRenderer implements ReportRenderer {
-  final _Assets _assets;
-  final Future<void> Function(String, Uint8List) _save;
-
+final class DartPdfRenderer._(
+  final _Assets _assets,
+  final Future<void> Function(String, Uint8List) _save,
+) implements ReportRenderer {
   DartPdfRenderer(String directory)
-    : _assets = _Assets(
-        null,
-        (path) => File(p.join(directory, path)).readAsBytesSync(),
-      ),
-      _save = ((name, bytes) async {
-        final output = await ReportOutput.prepare(directory, name);
-        final file = File('${output.base}.pdf');
-        await file.writeAsBytes(bytes);
-        stdout.writeln(file.path);
-      });
+    : this._(
+        _Assets(
+          null,
+          (path) => File(p.join(directory, path)).readAsBytesSync(),
+        ),
+        (name, bytes) async {
+          final output = await ReportOutput.prepare(directory, name);
+          final file = File('${output.base}.pdf');
+          await file.writeAsBytes(bytes);
+          stdout.writeln(file.path);
+        },
+      );
 
   DartPdfRenderer.memory({
     required ByteData font,
     required Uint8List Function(String) readImage,
-    required this._save,
-  }) : _assets = _Assets(font, readImage);
+    required Future<void> Function(String, Uint8List) save,
+  }) : this._(_Assets(font, readImage), save);
 
   @override
   Future<double> measurePages(Report report, Variant variant) async {
@@ -70,8 +72,8 @@ final class DartPdfRenderer implements ReportRenderer {
 }
 
 // Координаты PDF отсчитываются от нижнего края листа.
-final class _EndMarker extends pw.SizedBox {
-  _EndMarker() : super(height: 0, width: 0);
+final class _EndMarker() extends pw.SizedBox {
+  this : super(height: 0, width: 0);
   late double pages;
   @override
   void paint(pw.Context context) {

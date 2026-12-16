@@ -63,11 +63,8 @@ final class Source(
   }
 }
 
-void download(String name, Uint8List bytes) {
-  final blob = web.Blob(
-    [bytes.toJS].toJS,
-    web.BlobPropertyBag(type: 'application/pdf'),
-  );
+void download(String name, Uint8List bytes, {String mime = 'application/pdf'}) {
+  final blob = web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: mime));
   final url = web.URL.createObjectURL(blob);
   web.HTMLAnchorElement()
     ..href = url

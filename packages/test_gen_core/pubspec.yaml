@@ -1,5 +1,6 @@
 name: test_gen_core
 publish_to: none
+resolution: workspace
 environment:
   sdk: ^3.13.0
 

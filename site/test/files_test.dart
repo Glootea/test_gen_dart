@@ -5,6 +5,7 @@ import 'dart:js_interop';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:test_gen_web/files.dart';
+import 'package:test_gen_web/drop.dart';
 import 'package:web/web.dart' as web;
 
 void main() {
@@ -26,5 +27,39 @@ void main() {
     final images = await source.readImages(report);
     expect(images.keys, ['img/1.svg']);
     expect(String.fromCharCodes(images.values.single), startsWith('<svg'));
+  });
+
+  test('Вложенные папки и несколько порций записей', () async {
+    JSObject file(String path) =>
+        {
+              'isDirectory': false,
+              'isFile': true,
+              'fullPath': '/$path',
+              'file': ((JSFunction done) => done.callAsFunction(
+                null,
+                web.File(<JSAny>[].toJS, path.split('/').last),
+              )).toJS,
+            }.jsify()
+            as JSObject;
+    web.FileSystemDirectoryEntry folder(List<JSObject> entries) {
+      final items = entries.iterator;
+      final reader = {
+        'readEntries': ((JSFunction done) {
+          done.callAsFunction(null, [if (items.moveNext()) items.current].toJS);
+        }).toJS,
+      }.jsify();
+      return {'isDirectory': true, 'createReader': (() => reader).toJS}.jsify()
+          as web.FileSystemDirectoryEntry;
+    }
+
+    final files = <String, web.File>{};
+    await readFolder(
+      folder([
+        folder([file('dir/img/a.png')]),
+        file('dir/test.json'),
+      ]),
+      files,
+    );
+    expect(files.keys, ['dir/img/a.png', 'dir/test.json']);
   });
 }

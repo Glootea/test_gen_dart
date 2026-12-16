@@ -24,7 +24,7 @@ Report report(
   defaultName: 'result',
 );
 
-final class RejectOnce implements VariantPolicy {
+final class RejectOnce() implements VariantPolicy {
   int calls = 0;
   @override
   Future<String?> rejection(Variant candidate) async =>
