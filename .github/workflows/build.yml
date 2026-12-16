@@ -29,10 +29,13 @@ jobs:
         with:
           typst-version: "0.15.1"
       - run: flutter pub get --enforce-lockfile
+      - run: sh site/build_worker.sh
       - run: dart analyze --fatal-infos
       - run: flutter test --no-pub
         working-directory: site
-      - run: flutter test --no-pub --platform chrome test/files_test.dart test/page_test.dart
+      - run: flutter test --no-pub --platform chrome test/files_test.dart test/page_test.dart test/generation_test.dart
+        working-directory: site
+      - run: flutter test --no-pub --wasm --platform chrome test/generation_test.dart
         working-directory: site
       - name: Compile both renderers and run tests
         env:
@@ -114,6 +117,7 @@ jobs:
       - uses: actions/configure-pages@v5
         id: pages
       - run: flutter pub get --enforce-lockfile
+      - run: sh build_worker.sh
       - run: flutter build web --wasm --release --no-web-resources-cdn --no-pub --base-href "${{ steps.pages.outputs.base_path }}/"
       - uses: actions/upload-pages-artifact@v3
         with:

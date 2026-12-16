@@ -9,10 +9,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:test_gen_web/main.dart';
 
+Future<void> waitForWorker(WidgetTester tester) async {
+  // Web Worker messaging completes outside Flutter's fake clock.
+  await tester.pump();
+  for (
+    var i = 0;
+    i < 500 && find.byType(LinearProgressIndicator).evaluate().isNotEmpty;
+    i++
+  ) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump();
+  }
+}
+
 void main() {
   testWidgets('Создание теста в браузере без загрузки файла', (tester) async {
     await tester.pumpWidget(const GeneratorApp());
     await tester.tap(find.text('Создать тест'));
+    await waitForWorker(tester);
     await tester.pumpAndSettle();
     expect(find.text('Структура теста'), findsOneWidget);
     expect(find.text('Скачать JSON'), findsOneWidget);
@@ -26,6 +42,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(const GeneratorApp());
     await tester.tap(find.text('Создать тест'));
+    await waitForWorker(tester);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, 'Физика');
     await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -73,18 +90,7 @@ void main() {
     await tester.pump();
     expect(find.text('Отпустите файлы или папку'), findsOneWidget);
     expect(send('drop', transfer), isFalse);
-    // Browser File.text() completes outside Flutter's fake clock.
-    await tester.pump();
-    for (
-      var i = 0;
-      i < 100 && find.byType(LinearProgressIndicator).evaluate().isNotEmpty;
-      i++
-    ) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
-      );
-      await tester.pump();
-    }
+    await waitForWorker(tester);
     expect(find.text('a.json'), findsOneWidget);
     expect(find.text('Загружено изображений: 1'), findsOneWidget);
     final more = web.DataTransfer();

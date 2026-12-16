@@ -12,11 +12,14 @@ dependencies:
   test_gen_core: any
   dart_renderer: any
   web: ^1.1.1
+  squadron: ^7.4.5
 
 dev_dependencies:
   lints: ^6.0.0
   flutter_test:
     sdk: flutter
+  squadron_builder: ^9.3.2
+  build_runner: ^2.17.2
 
 flutter:
   uses-material-design: true

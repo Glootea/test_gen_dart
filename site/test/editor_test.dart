@@ -3,25 +3,33 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:test_gen_web/editor.dart';
+import 'package:test_gen_core/test_gen_core.dart';
 
 void main() {
   test('Сохранение серий без файлов и без потери краткой записи', () {
     const json =
         '''{"blocks":[{"count":1,"questions":["Вопрос"],"images":{"pattern":["img/%d.png"],"answers":{"1":"да","2":{"a":"нет","l":"url"}}}},{"count":1,"questions":[],"images":["a.png",{"i":["b","c"]}]}]}''';
-    final draft = Draft(json, 'file');
+    final draft = Draft.fromWorker(jsonDecode(json));
     expect(jsonDecode(draft.export({})), jsonDecode(json));
-    expect(() => draft.export({'variantCount': 0}), throwsFormatException);
+    expect(
+      () =>
+          const ReportParser(expandImageSequences: false)
+              .parse(draft.export({'variantCount': 0}), defaultName: 'test'),
+      throwsFormatException,
+    );
     draft.data['blocks'][0]['images']['pattern'] = ['a'];
-    expect(() => draft.export({}), throwsFormatException);
+    expect(
+      () =>
+          const ReportParser(expandImageSequences: false)
+              .parse(draft.export({}), defaultName: 'test'),
+      throwsFormatException,
+    );
   });
 
   testWidgets('Редактирование дерева и повторное открытие', (tester) async {
-    final draft = Draft(
-      jsonEncode({
-        'blocks': [newBlock()],
-      }),
-      'file',
-    );
+    final draft = Draft.fromWorker({
+      'blocks': [newBlock()],
+    });
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -46,7 +54,10 @@ void main() {
     await tester.ensureVisible(remove);
     await tester.tap(remove);
     await tester.pumpAndSettle();
-    final saved = Draft(draft.export({'variantCount': 3}), 'file').settings;
+    final saved = const ReportParser().parse(
+      draft.export({'variantCount': 3}),
+      defaultName: 'file',
+    );
     expect(saved.variantCount, 3);
     expect(saved.blocks.single.questions.single.solution?.answer, '4');
     expect(saved.blocks.single.questions.single.text, 'Дважды два?');

@@ -4,3 +4,4 @@
 
 build/
 .DS_Store
+/site/assets/generation.web.g.dart.*

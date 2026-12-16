@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:test_gen_core/test_gen_core.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -12,15 +11,15 @@ Json newBlock() => <String, dynamic>{
   ],
 };
 
-final class Draft._(
-  final Json data,
-  final Report settings,
-  final Map<Json, String> shorthand,
-) {
-  factory Draft(String text, String defaultName) {
-    final report = const ReportParser(expandImageSequences: false)
-        .parse(text, defaultName: defaultName);
-    final data = jsonDecode(text) as Json;
+final class Draft._(final Json data, final Map<Json, String> shorthand) {
+  factory Draft.fromWorker(Map root) {
+    // Squadron restores nested JSON objects as Map<dynamic, dynamic>.
+    dynamic restore(dynamic value) => switch (value) {
+      Map() => value.map<String, dynamic>((k, v) => MapEntry(k, restore(v))),
+      List() => value.map(restore).toList(),
+      _ => value,
+    };
+    final Json data = restore(root);
     final shorthand = <Json, String>{};
     void normalizeSolution(Json item) {
       for (final key in ['a', 'l']) {
@@ -56,7 +55,7 @@ final class Draft._(
       }
       if (images == null) block.remove('images');
     }
-    return Draft._(data, report, shorthand);
+    return Draft._(data, shorthand);
   }
 
   String export(Json options) {
@@ -78,10 +77,7 @@ final class Draft._(
       return value;
     }
 
-    final text = const JsonEncoder.withIndent('  ').convert(encode(root));
-    const ReportParser(expandImageSequences: false)
-        .parse(text, defaultName: 'test');
-    return text;
+    return const JsonEncoder.withIndent('  ').convert(encode(root));
   }
 }
 

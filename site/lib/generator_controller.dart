@@ -1,17 +1,19 @@
 import 'dart:convert';
 import 'dart:js_interop';
-import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
+import 'package:squadron/squadron.dart' show WorkerException;
 import 'package:path/path.dart' as p;
 import 'package:web/web.dart' as web;
 
 import 'drop.dart';
 import 'editor.dart';
 import 'files.dart';
-import 'render.dart';
+import 'generation.dart';
 
 final class GeneratorController() extends ChangeNotifier {
+  final _worker = GenerationWorker();
   Map<String, web.File> _files = {};
   List<String> configs = [];
   Draft? draft;
@@ -38,13 +40,18 @@ final class GeneratorController() extends ChangeNotifier {
   }
 
   Future<void> _run(Future<void> Function() action) async {
+    if (busy || _disposed) return;
     busy = true;
     error = null;
     notifyListeners();
     try {
       await action();
     } catch (e) {
-      error = e is FormatException ? e.message : e.toString();
+      error = switch (e) {
+        FormatException() => e.message,
+        WorkerException() => e.message.replaceFirst('FormatException: ', ''),
+        _ => e.toString(),
+      };
     } finally {
       busy = false;
       if (!_disposed) notifyListeners();
@@ -91,7 +98,7 @@ final class GeneratorController() extends ChangeNotifier {
     if (images.isEmpty) {
       throw const FormatException('Добавьте JSON или изображения.');
     }
-    if (draft == null) create();
+    if (draft == null) await _create();
     _files.addAll(images);
     output = {};
     _refreshImages();
@@ -103,10 +110,12 @@ final class GeneratorController() extends ChangeNotifier {
     _refreshImages();
     draft = null;
     output = {};
-    _openDraft((await _files[path]!.text().toDart).toDart);
+    await _openDraft((await _files[path]!.text().toDart).toDart);
   }
 
-  void create() {
+  Future<void> create() => _run(_create);
+
+  Future<void> _create() async {
     if (!_canReplace()) return;
     _dirty = false;
     _files = {};
@@ -115,37 +124,25 @@ final class GeneratorController() extends ChangeNotifier {
     selected = null;
     error = null;
     output = {};
-    _openDraft(
+    await _openDraft(
       jsonEncode({
         'variantCount': 1,
         'blocks': [newBlock()],
       }),
     );
-    notifyListeners();
   }
 
   String get _filename => p.posix.basename(selected ?? 'test.json');
 
-  void _openDraft(String json) {
-    draft = Draft(json, p.posix.basenameWithoutExtension(_filename));
-    final r = draft!.settings;
-    flags = {
-      'both': r.both,
-      'showAnswer': r.showAnswer,
-      'ansTable': r.ansTable,
-      'showLink': r.showLink,
-      'numberBaseSubscripts': r.numberBaseSubscripts,
-      'isMultipage': r.isMultipage,
-      'noConsecutiveRepeats': r.noConsecutiveRepeats,
-      'limit': r.maxPagesPerVariant != null,
-    };
-    values = {
-      'variantCount': '${r.variantCount}',
-      'initialSeed': '${r.initialSeed}',
-      'fontSize': '${r.fontSize}',
-      'col': '${r.col}',
-      'maxPagesPerVariant': '${r.maxPagesPerVariant ?? 1}',
-    };
+  Future<void> _openDraft(String json) async {
+    if (_disposed) return;
+    final result = await _worker.open(
+      json,
+      p.posix.basenameWithoutExtension(_filename),
+    );
+    draft = Draft.fromWorker(result['data']);
+    flags = Map<String, bool>.from(result['flags']);
+    values = Map<String, String>.from(result['values']);
   }
 
   String _configuration() {
@@ -168,11 +165,15 @@ final class GeneratorController() extends ChangeNotifier {
 
   Future<void> generate() => _run(() async {
     output = {};
-    await WidgetsBinding.instance.endOfFrame;
-    final source = Source(selected ?? _filename, _configuration(), _files);
-    final report = source.parse();
-    output = await renderPdf(report, await source.readImages(report));
-    output.forEach(download);
+    final font = await rootBundle.load('assets/Tinos-Regular.ttf');
+    if (_disposed) return;
+    output = await _worker.pdf(
+      selected ?? _filename,
+      _configuration(),
+      _files,
+      Uint8List.sublistView(font),
+    );
+    if (!_disposed) output.forEach(download);
   });
 
   static const labels = {
@@ -201,9 +202,12 @@ final class GeneratorController() extends ChangeNotifier {
   Future<void> drop(web.DataTransfer transfer) =>
       _run(() async => _importFiles(await droppedFiles(transfer)));
   Future<void> exportJson() => _run(() async {
+    final text = _configuration();
+    await _worker.validate(text);
+    if (_disposed) return;
     download(
       _filename,
-      utf8.encode(_configuration()),
+      utf8.encode(text),
       mime: 'application/json;charset=utf-8',
     );
     _dirty = false;
@@ -213,6 +217,7 @@ final class GeneratorController() extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _worker.terminate();
     super.dispose();
   }
 }

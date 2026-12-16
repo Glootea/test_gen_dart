@@ -12,7 +12,9 @@
 
 Режим «Две версии» создаёт PDF с заданиями и копию с ответами `-ans.pdf`. Если браузер заблокировал второе скачивание, нажмите на имя файла под кнопкой.
 
-Для локального запуска выполните в корне `flutter pub get`, затем `cd site && flutter run -d chrome --wasm`. Для сборки из каталога `site` выполните `flutter build web --wasm --no-web-resources-cdn`. Загрузчик Flutter автоматически выбирает [WebAssembly](https://docs.flutter.dev/platform-integration/web/wasm) или резервную версию на JavaScript в зависимости от браузера.
+Для локального запуска выполните в корне `flutter pub get`, затем `cd site && sh build_worker.sh && flutter run -d chrome --wasm`. Для сборки из каталога `site` выполните `sh build_worker.sh && flutter build web --wasm --no-web-resources-cdn`. Загрузчик Flutter автоматически выбирает [WebAssembly](https://docs.flutter.dev/platform-integration/web/wasm) или резервную версию на JavaScript в зависимости от браузера.
+
+Разбор JSON и генерация PDF выполняются в Web Worker Squadron. После изменения интерфейса воркера выполните в `site` команду `dart run build_runner build`. После изменения кода воркера или его зависимостей пересоберите скрипт командой `sh build_worker.sh`.
 
 В PDF используется [Tinos](site/assets/OFL.txt), поэтому разбиение по страницам может отличаться от CLI.
 
@@ -163,7 +165,7 @@ dart compile exe bin/test_gen.dart -o build/test_gen
 dart analyze
 dart test
 (cd site && flutter test --no-pub)
-(cd site && flutter test --no-pub --platform chrome test/files_test.dart test/page_test.dart)
+(cd site && sh build_worker.sh && flutter test --no-pub --platform chrome test/files_test.dart test/page_test.dart test/generation_test.dart)
 TEST_GEN_EXAMPLES="/путь/к/test_gen_template" dart test
 ```
 
