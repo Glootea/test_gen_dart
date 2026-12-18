@@ -1,8 +1,10 @@
+import 'package:test_gen_desktop/editor.dart';
+
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:test_gen_web/editor.dart';
+import 'package:generator/editor.dart';
 import 'package:test_gen_core/test_gen_core.dart';
 
 void main() {
@@ -36,7 +38,7 @@ void main() {
           body: SingleChildScrollView(
             child: StatefulBuilder(
               builder: (context, update) =>
-                  TestTree(data: draft.data, changed: () => update(() {})),
+                  TestTree(data: draft.data, changed: update),
             ),
           ),
         ),

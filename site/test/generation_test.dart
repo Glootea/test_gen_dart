@@ -5,13 +5,14 @@ import 'dart:convert';
 import 'dart:js_interop';
 
 import 'package:squadron/squadron.dart' show WorkerException;
-import 'package:flutter_test/flutter_test.dart';
-import 'package:test_gen_web/editor.dart';
+import 'package:test/test.dart';
+import 'package:generator/editor.dart';
 import 'package:test_gen_web/generation.dart';
 import 'package:web/web.dart' as web;
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
+  // Squadron resolves worker URLs relative to the document, under test/ here.
+  web.window.history.replaceState(null, '', '../');
   test('Валидация корректного JSON завершается без передачи отчёта', () async {
     final worker = GenerationWorker();
     addTearDown(worker.terminate);
@@ -102,7 +103,7 @@ void main() {
     );
     await worker.validate(text);
     final response = await web.window
-        .fetch('/assets/assets/Tinos-Regular.ttf'.toJS)
+        .fetch('assets/Tinos-Regular.ttf'.toJS)
         .toDart;
     final font = (await response.arrayBuffer().toDart).toDart.asUint8List();
     final exported = Draft.fromWorker(data['data']).export({});

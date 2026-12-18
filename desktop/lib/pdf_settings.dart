@@ -1,45 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'generator_controller.dart';
+import 'package:generator/manager.dart';
+
 import 'section.dart';
 
-final class const PdfSettings(final GeneratorController controller, {super.key})
+final class const PdfSettings(final GeneratorManager controller, {super.key})
     extends StatelessWidget {
-  static const _options = [
-    (
-      'both',
-      'Две версии',
-      'Скачать задания и отдельную копию с ответами (‑ans.pdf).',
-    ),
-    (
-      'showAnswer',
-      'Показать ответы',
-      'Добавить ответы всех вариантов в конец PDF. Номера заданий и ответов работают как ссылки.',
-    ),
-    ('ansTable', 'Бланк ответов', 'Оставить пустые ячейки для записи ответов.'),
-    ('showLink', 'Ссылки на задания', 'Печатать ссылки из конфигурации.'),
-    (
-      'numberBaseSubscripts',
-      'Индексы и степени',
-      'Показывать основание системы счисления снизу, степень сверху.',
-    ),
-    (
-      'noConsecutiveRepeats',
-      'Без повторов подряд',
-      'Исключить одинаковые задания в соседних вариантах.',
-    ),
-    (
-      'isMultipage',
-      'С новой страницы',
-      'Начинать каждый вариант на новом листе и разрешить переносы.',
-    ),
-    ('limit', 'Ограничить объём', 'Можно указать долю страницы, например 0,5.'),
-  ];
-
   @override
   Widget build(BuildContext context) {
-    const labels = GeneratorController.labels;
-    final flags = controller.flags;
+    const labels = GeneratorManager.labels;
+    final flags = controller.state.flags;
     return Section('Параметры PDF', [
       const SizedBox(height: 6),
       Wrap(
@@ -49,9 +19,9 @@ final class const PdfSettings(final GeneratorController controller, {super.key})
           for (final k in labels.keys)
             if (k != 'maxPagesPerVariant')
               _SettingField(
-                key: ValueKey((controller.draft, k)),
+                key: ValueKey((controller.state.draft, k)),
                 label: labels[k]!,
-                value: controller.values[k]!,
+                value: controller.state.values[k]!,
                 onChanged: (v) => controller.updateValue(k, v),
               ),
         ],
@@ -67,7 +37,7 @@ final class const PdfSettings(final GeneratorController controller, {super.key})
           return Wrap(
             spacing: 12,
             children: [
-              for (final (name, title, description) in _options)
+              for (final (name, title, description) in GeneratorManager.options)
                 if (name != 'showAnswer' || !flags['both']!)
                   SizedBox(
                     width: columns == 1 ? width : (width - 12) / 2,
@@ -86,9 +56,9 @@ final class const PdfSettings(final GeneratorController controller, {super.key})
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: _SettingField(
-            key: ValueKey((controller.draft, 'maxPagesPerVariant')),
+            key: ValueKey((controller.state.draft, 'maxPagesPerVariant')),
             label: labels['maxPagesPerVariant']!,
-            value: controller.values['maxPagesPerVariant']!,
+            value: controller.state.values['maxPagesPerVariant']!,
             onChanged: (v) => controller.updateValue('maxPagesPerVariant', v),
           ),
         ),

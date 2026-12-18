@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:js_interop';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:web/web.dart' as web;
 
 typedef InputFiles = Map<String, web.File>;
@@ -64,90 +63,4 @@ Future<void> readFolder(
       }
     }
   }
-}
-
-final class const FileDropArea({
-  super.key,
-  required final bool busy,
-  required final ValueChanged<web.DataTransfer> onDrop,
-  required final Widget child,
-}) extends StatefulWidget {
-  @override
-  State<FileDropArea> createState() => _FileDropAreaState();
-}
-
-final class _FileDropAreaState() extends State<FileDropArea> {
-  bool active = false;
-  late final JSFunction listener = handle.toJS;
-  static const events = ['dragenter', 'dragover', 'dragleave', 'drop'];
-
-  @override
-  void initState() {
-    super.initState();
-    for (final type in events) {
-      web.window.addEventListener(type, listener, true.toJS);
-    }
-  }
-
-  @override
-  void dispose() {
-    for (final type in events) {
-      web.window.removeEventListener(type, listener, true.toJS);
-    }
-    super.dispose();
-  }
-
-  void handle(web.DragEvent event) {
-    final transfer = event.dataTransfer;
-    if (event.type == 'dragleave') {
-      if (active && event.relatedTarget == null) setState(() => active = false);
-      return;
-    }
-    if (transfer == null ||
-        !transfer.types.toDart.any((t) => t.toDart == 'Files')) {
-      return;
-    }
-    event.preventDefault();
-    final dropping = event.type == 'drop';
-    final highlight = !dropping && !widget.busy;
-    if (active != highlight) setState(() => active = highlight);
-    if (widget.busy) return;
-    if (dropping) {
-      widget.onDrop(transfer);
-    } else {
-      transfer.dropEffect = 'copy';
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      SafeArea(child: widget.child),
-      if (active)
-        const IgnorePointer(
-          child: ColoredBox(
-            color: Color(0xe614675e),
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.file_upload_outlined,
-                    color: Colors.white,
-                    size: 56,
-                  ),
-                  SizedBox(height: 12),
-                  Text(
-                    'Отпустите файлы или папку',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white, fontSize: 22),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-    ],
-  );
 }

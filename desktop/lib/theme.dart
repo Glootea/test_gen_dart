@@ -1,3 +1,4 @@
+import 'package:generator/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 ThemeData generatorTheme(Brightness brightness) {
@@ -47,15 +48,11 @@ final class const ThemeMenu(
       ThemeMode.dark => Icons.dark_mode_outlined,
     }),
     itemBuilder: (_) => [
-      for (final entry in const {
-        ThemeMode.system: 'Системная',
-        ThemeMode.light: 'Светлая',
-        ThemeMode.dark: 'Тёмная',
-      }.entries)
+      for (final entry in Appearance.values)
         CheckedPopupMenuItem(
-          value: entry.key,
-          checked: mode == entry.key,
-          child: Text(entry.value),
+          value: ThemeMode.values.byName(entry.name),
+          checked: mode == ThemeMode.values.byName(entry.name),
+          child: Text(entry.label),
         ),
     ],
   );

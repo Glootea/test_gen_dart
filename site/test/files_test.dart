@@ -3,14 +3,14 @@ library;
 
 import 'dart:js_interop';
 
-import 'package:flutter_test/flutter_test.dart';
+import 'package:test/test.dart';
 import 'package:test_gen_web/files.dart';
 import 'package:test_gen_web/drop.dart';
 import 'package:web/web.dart' as web;
 
 void main() {
   test('Вложенный JSON, чтение серии SVG', () async {
-    final source = Source(
+    final source = browserSource(
       'folder/sub/report.json',
       r'''{"variantCount":1,"both":true,"maxPagesPerVariant":1,"blocks":[{"count":1,"questions":["Найдите площадь"],"images":{"pattern":["/img/%d.svg"],"answers":{"1":"16"}}}]}''',
       {

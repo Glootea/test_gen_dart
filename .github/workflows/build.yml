@@ -29,13 +29,13 @@ jobs:
         with:
           typst-version: "0.15.1"
       - run: flutter pub get --enforce-lockfile
-      - run: sh site/build_worker.sh
+      - run: sh site/build.sh
       - run: dart analyze --fatal-infos
+      - run: dart test
+        working-directory: packages/generator
       - run: flutter test --no-pub
-        working-directory: site
-      - run: flutter test --no-pub --platform chrome test/files_test.dart test/page_test.dart test/generation_test.dart
-        working-directory: site
-      - run: flutter test --no-pub --wasm --platform chrome test/generation_test.dart
+        working-directory: desktop
+      - run: dart test -p chrome
         working-directory: site
       - name: Compile both renderers and run tests
         env:
@@ -85,8 +85,22 @@ jobs:
           path: ${{ matrix.binary }}
           if-no-files-found: error
 
+      - name: Build desktop application
+        working-directory: desktop
+        run: flutter build ${{ runner.os == 'Windows' && 'windows' || 'macos' }} --release --no-pub
+      - name: Preserve macOS bundle permissions and symlinks
+        if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent desktop/build/macos/Build/Products/Release/*.app desktop-macos.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.target }}
+          path: |
+            desktop/build/windows/x64/runner/Release/
+            desktop-macos.zip
+          if-no-files-found: error
+
   pages:
-    name: Build and deploy Flutter Web
+    name: Build and deploy Dart React
     env:
       PAGES_ARTIFACT: github-pages-${{ github.run_attempt }}
     needs: verify
@@ -117,12 +131,11 @@ jobs:
       - uses: actions/configure-pages@v5
         id: pages
       - run: flutter pub get --enforce-lockfile
-      - run: sh build_worker.sh
-      - run: flutter build web --wasm --release --no-web-resources-cdn --no-pub --base-href "${{ steps.pages.outputs.base_path }}/"
+      - run: sh build.sh
       - uses: actions/upload-pages-artifact@v3
         with:
           name: ${{ env.PAGES_ARTIFACT }}
-          path: site/build/web
+          path: site/build/dist
       - uses: actions/deploy-pages@v4
         id: deployment
         with:

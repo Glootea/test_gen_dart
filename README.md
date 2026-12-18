@@ -12,13 +12,19 @@
 
 Режим «Две версии» создаёт PDF с заданиями и копию с ответами `-ans.pdf`. Если браузер заблокировал второе скачивание, нажмите на имя файла под кнопкой.
 
-Для локального запуска выполните в корне `flutter pub get`, затем `cd site && sh build_worker.sh && flutter run -d chrome --wasm`. Для сборки из каталога `site` выполните `sh build_worker.sh && flutter build web --wasm --no-web-resources-cdn`. Загрузчик Flutter автоматически выбирает [WebAssembly](https://docs.flutter.dev/platform-integration/web/wasm) или резервную версию на JavaScript в зависимости от браузера.
+В корне выполните `flutter pub get`. Для сборки запустите `sh site/build.sh`, затем `python3 -m http.server 8080 --directory site/build/dist`. Откройте [localhost:8080](http://localhost:8080). Сайт на Dart, React и OverReact использует HTML и CSS. Для публикации достаточно содержимого `site/build/dist`.
 
 Разбор JSON и генерация PDF выполняются в Web Worker Squadron. После изменения интерфейса воркера выполните в `site` команду `dart run build_runner build`. После изменения кода воркера или его зависимостей пересоберите скрипт командой `sh build_worker.sh`.
 
 В PDF используется [Tinos](site/assets/OFL.txt), поэтому разбиение по страницам может отличаться от CLI.
 
 Для публикации выберите **Settings → Pages → Source → GitHub Actions**. Задание `pages` собирает и публикует сайт при обновлении основной ветки или ручном запуске workflow из неё.
+
+## На компьютере
+
+В корне выполните `flutter pub get`, затем из `desktop/` запустите `flutter run -d macos`, `flutter run -d windows` или `flutter run -d linux` на соответствующей ОС. Для сборки используйте `flutter build macos`, `flutter build windows` или `flutter build linux`. При сохранении каждого JSON и PDF открывается системный диалог.
+
+Оба приложения используют Dart-пакет [generator](packages/generator/lib/). `GeneratorManager` и `ThemeManager` управляют состоянием через `yx_state`. Редактор и правила экспорта общие. Платформенные реализации `GeneratorIO` отвечают за файлы и запуск генерации в Web Worker или Dart-изоляте.
 
 ## Скачать генератор
 
@@ -155,7 +161,7 @@ dart compile exe -DRENDERER=typst bin/test_gen.dart -o build/test_gen_typst
 
 После отправки коммитов в `main` или `master`, включая слияния PR, [workflow](.github/workflows/build.yml) запускает анализатор и тесты на Ubuntu. После их успешного завершения Windows x64 и macOS ARM64 собирают исполняемые файлы параллельно. Каждая сборка проверяет запуск `--help` перед загрузкой артефакта. Для ручного запуска выберите Run workflow в GitHub Actions.
 
-CLI, три библиотеки в `packages/` и приложение `site/` входят в один Pub workspace. Для установки зависимостей используйте Flutter SDK (в CI — 3.50.3). Общий `pubspec.lock` хранится в корне.
+CLI, библиотеки в `packages/` и приложения `desktop/` и `site/` входят в один Pub workspace. Для установки зависимостей используйте Flutter SDK (в CI — 3.50.3). Общий `pubspec.lock` хранится в корне.
 
 ```sh
 flutter pub get
@@ -164,8 +170,9 @@ mkdir -p build
 dart compile exe bin/test_gen.dart -o build/test_gen
 dart analyze
 dart test
-(cd site && flutter test --no-pub)
-(cd site && sh build_worker.sh && flutter test --no-pub --platform chrome test/files_test.dart test/page_test.dart test/generation_test.dart)
+(cd packages/generator && dart test)
+(cd desktop && flutter test --no-pub)
+(cd site && sh build.sh && dart test -p chrome)
 TEST_GEN_EXAMPLES="/путь/к/test_gen_template" dart test
 ```
 

@@ -4,6 +4,8 @@ description: Генератор вариантов заданий в Typst и PD
 version: 1.0.0
 
 workspace:
+  - desktop
+  - packages/generator
   - packages/dart_renderer
   - packages/test_gen_core
   - packages/typst_renderer

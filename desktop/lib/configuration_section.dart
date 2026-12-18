@@ -1,10 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'generator_controller.dart';
+import 'package:generator/manager.dart';
+
 import 'section.dart';
 
 final class const ConfigurationSection(
-  final GeneratorController controller, {
+  final GeneratorManager controller, {
   super.key,
 }) extends StatelessWidget {
   @override
@@ -32,21 +33,23 @@ final class const ConfigurationSection(
         ),
       ],
     ),
-    if (controller.imagePaths.isNotEmpty)
+    if (controller.state.imagePaths.isNotEmpty)
       Padding(
         padding: const EdgeInsets.only(top: 6),
-        child: Text('Загружено изображений: ${controller.imagePaths.length}'),
+        child: Text(
+          'Загружено изображений: ${controller.state.imagePaths.length}',
+        ),
       ),
-    if (controller.selected != null) ...[
+    if (controller.state.selected != null) ...[
       const SizedBox(height: 6),
-      if (controller.configs.length == 1)
-        Text(controller.selected!)
+      if (controller.state.configs.length == 1)
+        Text(controller.state.selected!)
       else
         DropdownButton<String>(
           isExpanded: true,
-          value: controller.selected,
+          value: controller.state.selected,
           items: [
-            for (final path in controller.configs)
+            for (final path in controller.state.configs)
               DropdownMenuItem(
                 value: path,
                 child: Text(path, overflow: TextOverflow.ellipsis),

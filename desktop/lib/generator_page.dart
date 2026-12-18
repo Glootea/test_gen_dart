@@ -1,9 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'configuration_section.dart';
-import 'drop.dart';
+import 'desktop_io.dart';
+
+import 'package:desktop_drop/desktop_drop.dart';
+
 import 'editor.dart';
-import 'generator_controller.dart';
+
+import 'package:generator/manager.dart';
+
 import 'pdf_settings.dart';
 import 'section.dart';
 import 'theme.dart';
@@ -18,29 +23,51 @@ final class const GeneratorPage({
 }
 
 final class _GeneratorPageState() extends State<GeneratorPage> {
-  final controller = GeneratorController();
+  late final controller = GeneratorManager(
+    DesktopIO(
+      () async =>
+          mounted &&
+          (await showDialog<bool>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text('Заменить текущий тест?'),
+                  content: const Text('Изменения не сохранены в JSON.'),
+                  actions: [
+                    for (final replace in [false, true])
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, replace),
+                        child: Text(replace ? 'Заменить' : 'Отмена'),
+                      ),
+                  ],
+                ),
+              ) ??
+              false),
+    ),
+  );
   @override
   void dispose() {
-    controller.dispose();
+    controller.close();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: ListenableBuilder(
-      listenable: controller,
+    body: StreamBuilder(
+      stream: controller.stream,
       builder: (context, _) {
         final theme = Theme.of(context);
-        return FileDropArea(
-          busy: controller.busy,
-          onDrop: controller.drop,
+        return DropTarget(
+          enable: !controller.state.busy,
+          onDragDone: (details) => controller.importFiles(
+            () => collectFiles(details.files.map((file) => file.path)),
+          ),
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 18),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 780),
                 child: AbsorbPointer(
-                  absorbing: controller.busy,
+                  absorbing: controller.state.busy,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -58,23 +85,24 @@ final class _GeneratorPageState() extends State<GeneratorPage> {
                         ],
                       ),
                       Text(
-                        'Файлы обрабатываются локально в браузере.',
+                        'Файлы обрабатываются локально на компьютере.',
                         style: theme.textTheme.bodySmall,
                       ),
                       ConfigurationSection(controller),
-                      if (controller.draft case final draft?) ...[
+                      if (controller.state.draft case final draft?) ...[
                         Section('Структура теста', [
                           TestTree(
                             data: draft.data,
-                            imagePaths: controller.imagePaths,
-                            changed: controller.edited,
+                            imagePaths: controller.state.imagePaths,
+                            changed: controller.edit,
                           ),
                         ]),
                         PdfSettings(controller),
                         _ExportActions(controller),
                       ],
-                      if (controller.busy) const LinearProgressIndicator(),
-                      if (controller.error case final message?)
+                      if (controller.state.busy)
+                        const LinearProgressIndicator(),
+                      if (controller.state.error case final message?)
                         Padding(
                           padding: const EdgeInsets.all(8),
                           child: SelectableText(
@@ -94,7 +122,7 @@ final class _GeneratorPageState() extends State<GeneratorPage> {
   );
 }
 
-final class const _ExportActions(final GeneratorController controller)
+final class const _ExportActions(final GeneratorManager controller)
     extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
@@ -113,10 +141,10 @@ final class const _ExportActions(final GeneratorController controller)
           onPressed: controller.generate,
           icon: const Icon(Icons.download),
           label: Text(
-            controller.flags['both']! ? 'Скачать оба PDF' : 'Скачать PDF',
+            controller.state.flags['both']! ? 'Скачать оба PDF' : 'Скачать PDF',
           ),
         ),
-        for (final name in controller.output.keys)
+        for (final name in controller.state.output.keys)
           TextButton(
             onPressed: () => controller.saveAgain(name),
             child: Text('Скачать ещё раз · $name'),

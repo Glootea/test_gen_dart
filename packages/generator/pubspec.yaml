@@ -1,0 +1,12 @@
+name: generator
+publish_to: none
+resolution: workspace
+environment:
+  sdk: ^3.13.0
+dependencies:
+  yx_state: ^1.0.2
+  path: ^1.9.0
+  test_gen_core: any
+  dart_renderer: any
+dev_dependencies:
+  test: ^1.25.6
